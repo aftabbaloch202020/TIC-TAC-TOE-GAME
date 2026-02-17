@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Tic-Tac-Toe Advanced</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0b;
+  --cell-bg:#1a1a1a;
+  --x-color:#00fff7;
+  --o-color:#ff00ff;
+  --hover:#333;
+  --text:#fff;
+  --btn-bg:#00fff7;
+  --btn-color:#0b0b0b;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Orbitron',sans-serif;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+}
+
+h1{
+  margin-bottom:20px;
+  text-shadow: 0 0 10px #00fff7, 0 0 20px #00fff7;
+  font-size:2rem;
+}
+
+.board{
+  display:grid;
+  grid-template-columns:repeat(3,100px);
+  grid-template-rows:repeat(3,100px);
+  gap:10px;
+  position:relative;
+}
+
+.cell{
+  background:var(--cell-bg);
+  border-radius:15px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:2.5rem;
+  cursor:pointer;
+  transition:all 0.3s ease;
+  box-shadow:0 0 5px #000 inset;
+  text-shadow:0 0 5px #000;
+  user-select:none;
+}
+
+.cell:hover{
+  background:var(--hover);
+  transform:scale(1.1);
+}
+
+.x{color:var(--x-color); text-shadow:0 0 10px var(--x-color),0 0 20px var(--x-color);}
+.o{color:var(--o-color); text-shadow:0 0 10px var(--o-color),0 0 20px var(--o-color);}
+
+.info{
+  margin-top:20px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+#message{
+  margin-bottom:15px;
+  font-size:1.2rem;
+  text-shadow:0 0 10px #00fff7;
+}
+
+button{
+  background:var(--btn-bg);
+  color:var(--btn-color);
+  border:none;
+  padding:10px 20px;
+  font-size:1rem;
+  border-radius:10px;
+  cursor:pointer;
+  box-shadow:0 0 10px var(--btn-bg);
+  margin:5px;
+  transition:0.3s;
+}
+button:hover{
+  opacity:0.8;
+  transform:scale(1.05);
+}
+
+.winner-line{
+  position:absolute;
+  height:6px;
+  background:gold;
+  border-radius:5px;
+  transform-origin:left center;
+  transition:all 0.3s ease;
+}
+
+@media(max-width:400px){
+  .board{grid-template-columns:repeat(3,70px); grid-template-rows:repeat(3,70px); gap:8px;}
+  .cell{font-size:2rem;}
+}
+</style>
+</head>
+<body>
+
+<h1>Neon Tic-Tac-Toe 🤖</h1>
+<div class="board" id="board"></div>
+
+<div class="info">
+  <p id="message">Your Turn (X)</p>
+  <button id="restart">Restart</button>
+</div>
+
+<script>
+const boardElem=document.getElementById('board');
+const message=document.getElementById('message');
+const restart=document.getElementById('restart');
+
+let board=Array(9).fill('');
+let isActive=true;
+const WIN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+// create cells
+for(let i=0;i<9;i++){
+  const c=document.createElement('div');
+  c.classList.add('cell');
+  c.dataset.index=i;
+  c.addEventListener('click',playerMove);
+  boardElem.appendChild(c);
+}
+const cells=document.querySelectorAll('.cell');
+
+function playerMove(e){
+  const i=e.target.dataset.index;
+  if(board[i]!==''||!isActive)return;
+  makeMove(i,'X');
+  if(isActive)setTimeout(botMove,300);
+}
+
+function makeMove(i,p){
+  board[i]=p;
+  const cell=cells[i];
+  cell.textContent=p;
+  cell.classList.add(p.toLowerCase());
+  checkWinner();
+}
+
+function checkWinner(){
+  let win=false;
+  for(let combo of WIN){
+    const [a,b,c]=combo;
+    if(board[a]&&board[a]===board[b]&&board[a]===board[c]){
+      win=true;
+      highlight(combo);
+      message.textContent=`Player ${board[a]} Wins! 🎉`;
+      isActive=false;
+    }
+  }
+  if(!win&&!board.includes('')){
+    message.textContent="It's a Draw! 🤝";
+    isActive=false;
+  }
+}
+
+// highlight winning combo
+function highlight(combo){
+  combo.forEach(i=>cells[i].style.boxShadow="0 0 20px gold inset");
+}
+
+// Minimax AI
+function botMove(){
+  if(!isActive)return;
+  const bestMove=minimax(board,'O').index;
+  makeMove(bestMove,'O');
+}
+
+function minimax(newBoard,player){
+  const avail=emptyIndices(newBoard);
+
+  if(checkWin(newBoard,'X'))return {score:-10};
+  else if(checkWin(newBoard,'O'))return {score:10};
+  else if(avail.length===0)return {score:0};
+
+  const moves=[];
+  for(let i=0;i<avail.length;i++){
+    const move={index:avail[i]};
+    newBoard[avail[i]]=player;
+
+    if(player==='O'){
+      const result=minimax(newBoard,'X');
+      move.score=result.score;
+    }else{
+      const result=minimax(newBoard,'O');
+      move.score=result.score;
+    }
+    newBoard[avail[i]]='';
+    moves.push(move);
+  }
+
+  let bestMove;
+  if(player==='O'){
+    let bestScore=-Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score>bestScore){
+        bestScore=moves[i].score;
+        bestMove=i;
+      }
+    }
+  }else{
+    let bestScore=Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score<bestScore){
+        bestScore=moves[i].score=moves[i].score;
+        bestMove=i;
+      }
+    }
+  }
+  return moves[bestMove];
+}
+
+function emptyIndices(b){return b.map((v,i)=>v===''?i:null).filter(v=>v!==null);}
+function checkWin(b,player){
+  for(let combo of WIN){
+    if(combo.every(i=>b[i]===player))return true;
+  }
+  return false;
+}
+
+restart.addEventListener('click',()=>{
+  board.fill('');
+  cells.forEach(c=>{c.textContent=''; c.classList.remove('x','o'); c.style.boxShadow="0 0 5px #000 inset";});
+  isActive=true;
+  message.textContent="Your Turn (X)";
+});
+</script>
+
+</body>
+</html>
